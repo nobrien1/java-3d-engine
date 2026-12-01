@@ -99,6 +99,10 @@ public class Camera {
         return screen.getHeight();
     }
 
+    public void setSize(int width, int height) {
+        screen = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+    }
+
     public World getWorld() {
         return world;
     }
@@ -210,8 +214,12 @@ public class Camera {
     }
 
     private Point2D project(Point3D point) {
-        double r = 200 / point.z;
+        double r = getFocalLength() / point.z;
         return new Point2D(screen.getWidth() / 2 + r * point.x, screen.getHeight() / 2 - r * point.y);
+    }
+
+    private double getFocalLength() {
+        return Math.min(screen.getWidth(), screen.getHeight()) / 2.0;
     }
 
     private class RelativeTriangle implements RelativeFace {
@@ -242,8 +250,8 @@ public class Camera {
 
         public Point3D getPointOnFace(Point2D screenPoint) {
             Point3D origin = new Point3D(0, 0, 0);
-            double i = (screenPoint.x - screen.getWidth() / 2) / 200;
-            double j = -(screenPoint.y - screen.getHeight() / 2) / 200;
+            double i = (screenPoint.x - screen.getWidth() / 2) / getFocalLength();
+            double j = -(screenPoint.y - screen.getHeight() / 2) / getFocalLength();
             return getIntersection(new Vector3D(origin, i, j, 1));
         }
         
@@ -325,7 +333,7 @@ public class Camera {
             Point3D center = sphere.getCenter();
             Point2D center2D = project(center);
             double radius = sphere.getRadius();
-            double radius2D = 200 / center.z * radius;
+            double radius2D = getFocalLength() / center.z * radius;
             circle = new Circle2D(center2D, radius2D);
         }
 
@@ -366,8 +374,8 @@ public class Camera {
 
         public Point3D getPointOnFace(Point2D screenPoint) {
             Point3D origin = new Point3D(0, 0, 0);
-            double i = (screenPoint.x - screen.getWidth() / 2) / 200;
-            double j = -(screenPoint.y - screen.getHeight() / 2) / 200;
+            double i = (screenPoint.x - screen.getWidth() / 2) / getFocalLength();
+            double j = -(screenPoint.y - screen.getHeight() / 2) / getFocalLength();
             return getIntersection(new Vector3D(origin, i, j, 1));
         }
         

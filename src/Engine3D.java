@@ -17,8 +17,12 @@ public class Engine3D {
             if(d) moveRight();
             if(space) moveUp();
             if(shift) moveDown();
-            camAngle.x = MouseInfo.getPointerInfo().getLocation().x;
-            camAngle.y = -MouseInfo.getPointerInfo().getLocation().y;
+            Point mouse = MouseInfo.getPointerInfo().getLocation();
+            if(m || rightClick) {
+                camAngle.x += mouse.x - lastMouse.x;
+                camAngle.y -= mouse.y - lastMouse.y;
+            }
+            lastMouse = mouse;
             cube.rotate(1, 1, 0);
             // if(camAngle.y > 360 / 4) {
             //     camAngle.y = 360/4;
@@ -41,6 +45,9 @@ public class Engine3D {
     static boolean d = false;
     static boolean space = false;
     static boolean shift = false;
+    static boolean m = false;
+    static boolean rightClick = false;
+    static Point lastMouse = MouseInfo.getPointerInfo().getLocation();
     static int mod = 0;
     public static void main(String[] args) {
         camera.setWorld(world);
@@ -179,6 +186,31 @@ public class Engine3D {
         renderPanel.getActionMap().put("moveDown2", new AbstractAction() {
             public void actionPerformed(ActionEvent e) {
                 shift = false;
+            }
+        });
+
+        renderPanel.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_M, 0), "look");
+        renderPanel.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_M, KeyEvent.SHIFT_DOWN_MASK), "look");
+        renderPanel.getActionMap().put("look", new AbstractAction() {
+            public void actionPerformed(ActionEvent e) {
+                m = true;
+            }
+        });
+        renderPanel.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_M, 0, true), "look2");
+        renderPanel.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_M, KeyEvent.SHIFT_DOWN_MASK, true), "look2");
+        renderPanel.getActionMap().put("look2", new AbstractAction() {
+            public void actionPerformed(ActionEvent e) {
+                m = false;
+            }
+        });
+
+        renderPanel.addMouseListener(new MouseAdapter() {
+            public void mousePressed(MouseEvent e) {
+                if(e.getButton() == MouseEvent.BUTTON3) rightClick = true;
+            }
+
+            public void mouseReleased(MouseEvent e) {
+                if(e.getButton() == MouseEvent.BUTTON3) rightClick = false;
             }
         });
 

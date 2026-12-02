@@ -50,4 +50,8 @@ class Plane {
         double idk = top / bottom;
         return Math.acos(idk) / Math.PI * 180;
     }
+
+    public Vector3D getNormal(Point3D origin) {
+        return new Vector3D(origin, a, b, c);
+    }
 }

@@ -92,6 +92,7 @@ public class Model {
             newFace = new Sphere(newCenter, sphere.getRadius());
             newFace.setColor(sphere.getColor());
         }
+        newFace.setMaterial(face.getMaterial());
         return newFace;
     }
 
@@ -136,5 +137,11 @@ public class Model {
     public void addSphere(Point3D center, double radius) {
         Sphere sphere = new Sphere(center, radius);
         faces.add(sphere);
+    }
+
+    public void setMaterial(Material material) {
+        for(int i = 0; i < faces.size(); i++) {
+            faces.get(i).setMaterial(material);
+        }
     }
 }

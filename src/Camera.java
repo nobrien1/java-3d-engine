@@ -1,5 +1,4 @@
 import java.util.ArrayList;
-import java.awt.Color;
 import java.awt.image.BufferedImage;
 
 public class Camera {
@@ -8,7 +7,8 @@ public class Camera {
     private BufferedImage screen;
     private Point3D[][] locations;
     private World world;
-    
+    private ShadingModel shadingModel = new OriginalShading();
+
     public Camera() {
         position = new Point3D(0, 0, 0);
         angle = new Angle3D(0, 0, 0);
@@ -111,6 +111,10 @@ public class Camera {
         this.world = world;
     }
 
+    public void setShadingModel(ShadingModel shadingModel) {
+        this.shadingModel = shadingModel;
+    }
+
     public BufferedImage render(World world) {
         int width = screen.getWidth();
         int height = screen.getHeight();
@@ -159,53 +163,23 @@ public class Camera {
 
         ArrayList<Light> lights = world.getLights();
         RelativeFace[] relativeFaces = getRelativeFaces();
+        Point3D[] relativeLights = new Point3D[lights.size()];
+        for(int k = 0; k < lights.size(); k++) {
+            relativeLights[k] = toRelativePoint(lights.get(k).getPosition());
+        }
         int leftBound = face.get2DLeftBound();
         int rightBound = face.get2DRightBound();
         int highBound = face.get2DHighBound();
         int lowBound = face.get2DLowBound();
 
+        shadingModel.setFace(relativeFaces, iteration, relativeLights);
         for(int i = highBound; i <= lowBound; i++) {
             for(int j = leftBound; j <= rightBound; j++) {
                 Point2D point2D = new Point2D(j, i);
                 if(face.is2DPointInside(point2D)) {
                     Point3D point = face.getPointOnFace(point2D);
                     if(locations[i][j] == null || point.z < locations[i][j].z) {
-                        double lightMod = 0.1;
-                        for(int k = 0; k < lights.size(); k++) {
-                            Point3D relativePoint = toRelativePoint(lights.get(k).getPosition());
-                            Vector3D line = new Vector3D(relativePoint, relativePoint.x - point.x, relativePoint.y - point.y, relativePoint.z - point.z);
-                            double angle = face.getIntersectionAngle(line);
-                            double idk;
-                            if(angle <= 90) {
-                                idk = 1 - angle / 90 * .9;
-                                // continue;
-                            } else {
-                                // idk =  1 - angle / 180 * .9;
-                                continue;
-                            }
-                            boolean blocked = false;
-                            for(int l = 0; l < relativeFaces.length; l++) {
-                                if(l == iteration) continue;
-                                if(relativeFaces[l].isBetween(point, relativePoint)) {
-                                    blocked = true;
-                                    break;
-                                }
-                            }
-                            if(blocked) continue;
-                            lightMod += idk;
-                            if(lightMod >= 1) {
-                                lightMod = 1;
-                                break;
-                            }
-                        }
-                        Color color = face.getColor();
-                        int r = (int) (color.getRed() * lightMod);
-                        int g = (int) (color.getGreen() * lightMod);
-                        int b = (int) (color.getBlue() * lightMod);
-                        
-                        
-                        int colorInt = new Color(r, g, b).getRGB();
-                        screen.setRGB(j, i, colorInt);
+                        screen.setRGB(j, i, shadingModel.getColor(point).getRGB());
                         locations[i][j] = point;
                     }
                 }
@@ -218,16 +192,17 @@ public class Camera {
         return new Point2D(screen.getWidth() / 2 + r * point.x, screen.getHeight() / 2 - r * point.y);
     }
 
-    private double getFocalLength() {
+    double getFocalLength() {
         return Math.min(screen.getWidth(), screen.getHeight()) / 2.0;
     }
 
-    private class RelativeTriangle implements RelativeFace {
+    private class RelativeTriangle extends RelativeFace {
         private Triangle triangle;
         private Plane plane;
         private Triangle2D triangle2D;
         
         public RelativeTriangle(Triangle triangle) {
+            super(Camera.this, triangle);
             convertTriangle(triangle);
             Point3D[] vertices = this.triangle.getVertices();
             plane = new Plane(vertices[0], vertices[1], vertices[2]);
@@ -241,20 +216,12 @@ public class Camera {
             newVertices[1] = toRelativePoint(vertices[1]);
             newVertices[2] = toRelativePoint(vertices[2]);
             this.triangle = new Triangle(newVertices[0], newVertices[1], newVertices[2]);
-            this.triangle.setColor(triangle.getColor());
         }
 
         public Point3D getIntersection(Vector3D vector) {
             return plane.getIntersection(vector);
         }
 
-        public Point3D getPointOnFace(Point2D screenPoint) {
-            Point3D origin = new Point3D(0, 0, 0);
-            double i = (screenPoint.x - screen.getWidth() / 2) / getFocalLength();
-            double j = -(screenPoint.y - screen.getHeight() / 2) / getFocalLength();
-            return getIntersection(new Vector3D(origin, i, j, 1));
-        }
-        
         public boolean isBetween(Point3D point1, Point3D point2) {
             double i = point2.x - point1.x, j = point2.y - point1.y, k = point2.z - point1.z;
             Vector3D vector = new Vector3D(point1, i, j, k);
@@ -308,16 +275,44 @@ public class Camera {
             return (lowBound > screen.getHeight() - 1) ? screen.getHeight() - 1 : lowBound;
         }
 
-        public Color getColor() {
-            return triangle.getColor();
+        public Vector3D[] getNormals() {
+            Point3D[] vertices = triangle.getVertices();
+            return new Vector3D[]{plane.getNormal(vertices[0]), plane.getNormal(vertices[1]), plane.getNormal(vertices[2])};
+        }
+
+        public double[] getWeights(Point3D point) {
+            Point3D[] vertices = triangle.getVertices();
+            double area = getArea(vertices[0], vertices[1], vertices[2]);
+            return new double[]{
+                getArea(point, vertices[1], vertices[2]) / area,
+                getArea(vertices[0], point, vertices[2]) / area,
+                getArea(vertices[0], vertices[1], point) / area,
+            };
+        }
+
+        private double getArea(Point3D point1, Point3D point2, Point3D point3) {
+            return new Plane(point1, point2, point3).getNormal(point1).getLength() / 2;
+        }
+
+        public Vector3D getNormal(Point3D point) {
+            Vector3D[] normals = getNormals();
+            double[] weights = getWeights(point);
+            double i = 0, j = 0, k = 0;
+            for(int n = 0; n < normals.length; n++) {
+                i += weights[n] * normals[n].getI();
+                j += weights[n] * normals[n].getJ();
+                k += weights[n] * normals[n].getK();
+            }
+            return new Vector3D(point, i, j, k);
         }
     }
 
-    private class RelativeSphere implements RelativeFace {
+    private class RelativeSphere extends RelativeFace {
         private Sphere sphere;
         private Circle2D circle;
 
         public RelativeSphere(Sphere sphere) {
+            super(Camera.this, sphere);
             convertSphere(sphere);
             createCircle2D();
         }
@@ -326,7 +321,6 @@ public class Camera {
             Point3D center = sphere.getCenter();
             Point3D newCenter = toRelativePoint(center);
             this.sphere = new Sphere(newCenter, sphere.getRadius());
-            this.sphere.setColor(sphere.getColor());
         }
 
         private void createCircle2D() {
@@ -372,13 +366,6 @@ public class Camera {
         //----           ----                 ---   ----           ----                 ---   ----           ----                 ---   ---
         // (x^2 + y^2 + z^2)t^2 + 2(x0x - xh + y0y - yk + z0z - zl)t + (x0^2 - 2x0h + h^2 + y0^2 - 2y0k + k^2 + z0^2 - 2z0l + l^2 - r^2) = 0
 
-        public Point3D getPointOnFace(Point2D screenPoint) {
-            Point3D origin = new Point3D(0, 0, 0);
-            double i = (screenPoint.x - screen.getWidth() / 2) / getFocalLength();
-            double j = -(screenPoint.y - screen.getHeight() / 2) / getFocalLength();
-            return getIntersection(new Vector3D(origin, i, j, 1));
-        }
-        
         public boolean isBetween(Point3D point1, Point3D point2) {
             return false;
         }
@@ -423,8 +410,17 @@ public class Camera {
             return (lowBound > screen.getHeight() - 1) ? screen.getHeight() - 1 : lowBound;
         }
 
-        public Color getColor() {
-            return sphere.getColor();
+        public Vector3D[] getNormals() {
+            return new Vector3D[0];
+        }
+
+        public double[] getWeights(Point3D point) {
+            return new double[0];
+        }
+
+        public Vector3D getNormal(Point3D point) {
+            Point3D center = sphere.getCenter();
+            return new Vector3D(point, point.x - center.x, point.y - center.y, point.z - center.z);
         }
     }
 }

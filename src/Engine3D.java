@@ -75,6 +75,22 @@ public class Engine3D {
         pane.setLayout(new BorderLayout());
         pane.add(renderPanel, BorderLayout.CENTER);
 
+        JMenu shadingMenu = new JMenu("Shading");
+        ButtonGroup shadingGroup = new ButtonGroup();
+        String[] shadingNames = {"Original", "Flat", "Gouraud", "Phong"};
+        ShadingModel[] shadingModels = {new OriginalShading(), new FlatShading(), new GouraudShading(), new PhongShading()};
+        for(int i = 0; i < shadingModels.length; i++) {
+            ShadingModel shadingModel = shadingModels[i];
+            JRadioButtonMenuItem item = new JRadioButtonMenuItem(shadingNames[i], i == 0);
+            item.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_1 + i, 0));
+            item.addActionListener(e -> camera.setShadingModel(shadingModel));
+            shadingGroup.add(item);
+            shadingMenu.add(item);
+        }
+        JMenuBar menuBar = new JMenuBar();
+        menuBar.add(shadingMenu);
+        frame.setJMenuBar(menuBar);
+
         Timer timer = new Timer();
         timer.schedule(new Painter(), 0, 1000 / 60);
         
@@ -244,6 +260,7 @@ public class Engine3D {
         
         cube.addTriangle(cubePoints[3], cubePoints[7], cubePoints[0], color);
         cube.addTriangle(cubePoints[4], cubePoints[0], cubePoints[7], color);
+        cube.setMaterial(new Material(0.2 + Math.random() * 0.6, 5 + Math.random() * 95));
 
         world.addModel(cube);
         return cube;

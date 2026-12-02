@@ -49,4 +49,17 @@ class Vector3D {
         double x = origin.x + i * t, y = origin.y + j * t, z = origin.z + k * t;
         return new Point3D(x, y, z);
     }
+
+    public double getLength() {
+        return Math.sqrt(i * i + j * j + k * k);
+    }
+
+    public Vector3D getUnitVector() {
+        double length = getLength();
+        return new Vector3D(origin, i / length, j / length, k / length);
+    }
+
+    public double getDotProduct(Vector3D other) {
+        return i * other.i + j * other.j + k * other.k;
+    }
 }

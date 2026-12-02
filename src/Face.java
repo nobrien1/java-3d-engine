@@ -2,6 +2,7 @@ import java.awt.Color;
 
 public abstract class Face {
     private Color color;
+    private Material material = new Material(0.75, 100);
 
     public Face() {
         color = Color.GRAY;
@@ -17,5 +18,13 @@ public abstract class Face {
 
     public void setColor(Color color) {
         this.color = color;
+    }
+
+    public Material getMaterial() {
+        return material;
+    }
+
+    public void setMaterial(Material material) {
+        this.material = material;
     }
 }

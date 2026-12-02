@@ -8,6 +8,7 @@ public class Camera {
     private Point3D[][] locations;
     private World world;
     private ShadingModel shadingModel = new OriginalShading();
+    private double focalLengthScale = 1;
 
     public Camera() {
         position = new Point3D(0, 0, 0);
@@ -115,6 +116,10 @@ public class Camera {
         this.shadingModel = shadingModel;
     }
 
+    public void setFocalLengthScale(double focalLengthScale) {
+        this.focalLengthScale = focalLengthScale;
+    }
+
     public BufferedImage render(World world) {
         int width = screen.getWidth();
         int height = screen.getHeight();
@@ -193,7 +198,7 @@ public class Camera {
     }
 
     double getFocalLength() {
-        return Math.min(screen.getWidth(), screen.getHeight()) / 2.0;
+        return focalLengthScale * Math.min(screen.getWidth(), screen.getHeight()) / 2.0;
     }
 
     private class RelativeTriangle extends RelativeFace {

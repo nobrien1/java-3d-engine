@@ -1,9 +1,10 @@
 import java.awt.Color;
 
 class PhongReflection {
+    static double ka = 0.2;
+    static double kd = 0.6;
+
     public static Color getColor(Vector3D normal, RelativeFace face, Point3D[] lights) {
-        double ka = 0.2;
-        double kd = 0.6;
         Point3D point = normal.getOrigin();
         Material material = face.getMaterial();
         Vector3D n = normal.getUnitVector();

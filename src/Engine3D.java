@@ -1,6 +1,7 @@
 import java.util.Timer;
 import java.util.TimerTask;
 import javax.swing.*;
+import javax.swing.event.ChangeListener;
 
 import java.awt.*;
 import java.awt.event.*;
@@ -82,6 +83,9 @@ public class Engine3D {
         pane.setLayout(new BorderLayout());
         pane.add(renderPanel, BorderLayout.CENTER);
 
+        Box phongSliders = Box.createHorizontalBox();
+        phongSliders.setVisible(false);
+
         JMenu shadingMenu = new JMenu("Shading");
         ButtonGroup shadingGroup = new ButtonGroup();
         String[] shadingNames = {"Original", "Flat", "Gouraud", "Phong"};
@@ -90,12 +94,41 @@ public class Engine3D {
             ShadingModel shadingModel = shadingModels[i];
             JRadioButtonMenuItem item = new JRadioButtonMenuItem(shadingNames[i], i == 0);
             item.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_1 + i, 0));
-            item.addActionListener(e -> camera.setShadingModel(shadingModel));
+            item.addActionListener(e -> {
+                camera.setShadingModel(shadingModel);
+                phongSliders.setVisible(!(shadingModel instanceof OriginalShading));
+            });
             shadingGroup.add(item);
             shadingMenu.add(item);
         }
         JMenuBar menuBar = new JMenuBar();
         menuBar.add(shadingMenu);
+
+        JSlider focalLength = addSlider(menuBar, "focal length", 25, 400, 100);
+        focalLength.addChangeListener(e -> camera.setFocalLengthScale(focalLength.getValue() / 100.0));
+
+        menuBar.add(phongSliders);
+        JSlider ka = addSlider(phongSliders, "ka", 0, 100, 20);
+        ka.addChangeListener(e -> PhongReflection.ka = ka.getValue() / 100.0);
+        JSlider kd = addSlider(phongSliders, "kd", 0, 100, 60);
+        kd.addChangeListener(e -> PhongReflection.kd = kd.getValue() / 100.0);
+
+        JSlider ks = addSlider(phongSliders, "ks", 0, 100, 75);
+        JSlider alpha = addSlider(phongSliders, "shininess", 1, 200, 100);
+        ChangeListener onMaterialChange = e -> {
+            Material material = new Material(ks.getValue() / 100.0, alpha.getValue());
+            for(Model model : world.getModels()) model.setMaterial(material);
+        };
+        ks.addChangeListener(onMaterialChange);
+        alpha.addChangeListener(onMaterialChange);
+
+        JSlider lightX = addSlider(menuBar, "light X", -500, 500, 100);
+        lightX.addChangeListener(e -> light.getPosition().x = lightX.getValue());
+        JSlider lightY = addSlider(menuBar, "light Y", -500, 500, 100);
+        lightY.addChangeListener(e -> light.getPosition().y = lightY.getValue());
+        JSlider lightZ = addSlider(menuBar, "light Z", -500, 500, 100);
+        lightZ.addChangeListener(e -> light.getPosition().z = lightZ.getValue());
+
         frame.setJMenuBar(menuBar);
 
         Timer timer = new Timer();
@@ -214,7 +247,7 @@ public class Engine3D {
             }
         });
 
-        frame.setSize(400, 400);
+        frame.setSize(1100, 400);
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.setVisible(true);
     }
@@ -292,10 +325,18 @@ public class Engine3D {
         
         cube.addTriangle(cubePoints[3], cubePoints[7], cubePoints[0], color);
         cube.addTriangle(cubePoints[4], cubePoints[0], cubePoints[7], color);
-        cube.setMaterial(new Material(0.2 + Math.random() * 0.6, 5 + Math.random() * 95));
 
         world.addModel(cube);
         return cube;
+    }
+
+    static JSlider addSlider(Container parent, String name, int min, int max, int value) {
+        JSlider slider = new JSlider(min, max, value);
+        // A focused slider would take the movement keys away from renderPanel
+        slider.setFocusable(false);
+        parent.add(new JLabel(name));
+        parent.add(slider);
+        return slider;
     }
 
     static class Painter extends TimerTask {
